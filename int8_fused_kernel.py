@@ -326,46 +326,95 @@ def _int8_matmul_dequant_per_row_kernel(
 # Python Wrapper (Per-Row Weight Scales)
 # =============================================================================
 
-def triton_int8_linear_per_row(x: torch.Tensor, weight: torch.Tensor, weight_scale: torch.Tensor, bias=None, compute_dtype=torch.float16):
-    """
-    Fused pipeline for W8A8 Linear Layer with per-row weight quantization.
-    weight_scale: [N, 1] per-row scales
-    """
-    # 1. Flatten inputs if 3D
-    x_shape_orig = x.shape
-    x_2d = x.reshape(-1, x_shape_orig[-1])
+def _trellis_convrot_static_config(M: int, N: int, K: int):
+    """Return measured gfx1100 configs for TRELLIS.2's five projection shapes."""
+    if (N, K) == (1536, 8192):
+        return (128, 256, 64, 8, 3)
+    if (N, K) == (1536, 1536):
+        return (64, 128, 32, 4, 4)
+    if (N, K) == (3072, 1024):
+        return (128, 256, 64, 8, 3) if M >= 7000 else (128, 64, 32, 4, 4)
+    if (N, K) == (8192, 1536):
+        return (64, 128, 32, 4, 4) if M < 3500 else (128, 128, 32, 4, 4)
+    if (N, K) == (4608, 1536):
+        if M >= 7000:
+            return (64, 128, 32, 4, 4)
+        if M >= 3500:
+            return (128, 128, 32, 4, 4)
+        return (128, 64, 32, 4, 4)
+    return None
 
-    M, K = x_2d.shape
+
+def triton_int8_linear_per_row_prequantized(
+    x_int8: torch.Tensor,
+    x_scale: torch.Tensor,
+    weight: torch.Tensor,
+    weight_scale: torch.Tensor,
+    bias=None,
+    compute_dtype=torch.float16,
+    trellis_static: bool = False,
+):
+    """W8A8 linear from reusable per-row quantized activations and scales.
+
+    TRELLIS-specific gfx1100 configs are opt-in so generic INT8/Krea routes keep
+    the backend's normal autotuning behavior.
+    """
+    if x_int8.ndim != 2 or x_int8.dtype != torch.int8:
+        raise ValueError(f"x_int8 must be a 2D int8 tensor, got {x_int8.dtype} {tuple(x_int8.shape)}")
+    M, K = x_int8.shape
     N = weight.shape[0]
+    if weight.ndim != 2 or weight.dtype != torch.int8 or weight.shape[1] != K:
+        raise ValueError(f"weight must be int8 [N,{K}], got {weight.dtype} {tuple(weight.shape)}")
+    if x_scale.numel() != M:
+        raise ValueError(f"x_scale has {x_scale.numel()} rows, expected {M}")
+    if weight_scale.numel() != N:
+        raise ValueError(f"weight_scale has {weight_scale.numel()} rows, expected {N}")
 
-    # 2. Dynamic Activation Quantization
-    x_int8, x_scale = triton_quantize_rowwise(x_2d)
-
-    # 3. Allocate Output
-    output = torch.empty((M, N), device=x.device, dtype=compute_dtype)
-
-    # 4. Prepare weight scales - flatten [N, 1] -> [N] for kernel
+    output = torch.empty((M, N), device=x_int8.device, dtype=compute_dtype)
+    xs = x_scale.reshape(M).contiguous()
     ws = weight_scale.reshape(N).contiguous()
-
-    # 5. Fused GEMM + Per-Row Dequant
-    grid = lambda META: (triton.cdiv(M, META['BLOCK_M']) * triton.cdiv(N, META['BLOCK_N']), )
-
+    grid = lambda META: (
+        triton.cdiv(M, META['BLOCK_M']) * triton.cdiv(N, META['BLOCK_N']),
+    )
     has_bias = bias is not None
-    bias_ptr = bias if has_bias else x  # Dummy pointer if None
+    bias_ptr = bias if has_bias else xs
 
-    _int8_matmul_dequant_per_row_kernel[grid](
+    launch_args = dict(
         a_ptr=x_int8,
         b_ptr=weight,
         c_ptr=output,
-        a_scale_ptr=x_scale,
+        a_scale_ptr=xs,
         b_scale_ptr=ws,
         bias_ptr=bias_ptr,
         M=M, N=N, K=K,
         stride_am=x_int8.stride(0), stride_ak=x_int8.stride(1),
         stride_bk=weight.stride(1), stride_bn=weight.stride(0),
         stride_cm=output.stride(0), stride_cn=output.stride(1),
-        HAS_BIAS=has_bias
+        HAS_BIAS=has_bias,
     )
+    static = _trellis_convrot_static_config(M, N, K) if trellis_static else None
+    if static is None:
+        _int8_matmul_dequant_per_row_kernel[grid](**launch_args)
+    else:
+        block_m, block_n, block_k, num_warps, num_stages = static
+        _int8_matmul_dequant_per_row_kernel.fn[grid](
+            **launch_args,
+            BLOCK_M=block_m,
+            BLOCK_N=block_n,
+            BLOCK_K=block_k,
+            GROUP_SIZE_M=8,
+            num_warps=num_warps,
+            num_stages=num_stages,
+        )
+    return output
 
-    # 6. Reshape output
-    return output.reshape(x_shape_orig[:-1] + (N,))
+
+def triton_int8_linear_per_row(x: torch.Tensor, weight: torch.Tensor, weight_scale: torch.Tensor, bias=None, compute_dtype=torch.float16):
+    """Fused W8A8 linear with dynamic per-row activation quantization."""
+    x_shape_orig = x.shape
+    x_2d = x.reshape(-1, x_shape_orig[-1])
+    x_int8, x_scale = triton_quantize_rowwise(x_2d)
+    output = triton_int8_linear_per_row_prequantized(
+        x_int8, x_scale, weight, weight_scale, bias, compute_dtype
+    )
+    return output.reshape(x_shape_orig[:-1] + (weight.shape[0],))

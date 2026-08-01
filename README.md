@@ -1,3 +1,17 @@
+# TRELLIS.2 ConvRot companion backend for AMD ROCm
+
+This is the AGPL-licensed companion fork used by [`DrBearJew/ComfyUI-Trellis2-ConvRot-ROCM`](https://github.com/DrBearJew/ComfyUI-Trellis2-ConvRot-ROCM). It adds the fused pre-quantized INT8 path and activation cache required by the TRELLIS.2 ConvRot loader while retaining the upstream INT8/INT4 ComfyUI nodes.
+
+Install it beside the TRELLIS fork under `ComfyUI/custom_nodes`:
+
+```bash
+git clone https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot.git
+```
+
+The first release is validated on an RX 7900 XTX (`gfx1100`) with the matching TRELLIS fork. The TRELLIS installer can clone this companion automatically. General upstream documentation follows.
+
+---
+
 # 🎉 INT8 is now officially supported in ComfyUI 🎉
 https://github.com/Comfy-Org/ComfyUI/commit/1a510f04234e5a213d3985a1a54f65652623f4bc
 
