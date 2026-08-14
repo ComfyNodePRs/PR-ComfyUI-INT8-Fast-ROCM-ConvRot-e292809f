@@ -1,6 +1,6 @@
 [project]
 name = "minimax-h3-int8-fast-rocm"
-version = "1.0.0"
+version = "1.0.1"
 description = "Validated MiniMax H3 prequantized INT8 ConvRot loader for AMD ROCm, preserving H3 mixed-precision boundaries."
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
@@ -12,7 +12,7 @@ classifiers = [
 
 [project.urls]
 Repository = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot"
-Documentation = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot/blob/h3-community-r01/H3_COMMUNITY_R01.md"
+Documentation = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot/blob/h3-community-r01/README.md"
 "Bug Tracker" = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot/issues"
 
 [tool.comfy]
