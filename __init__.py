@@ -85,6 +85,7 @@ try:
     from .int8_unet_loader import UNetLoaderINTW8A8, PreLoraLoader
     from .int8_lora import INT8GroupedLora
     from .int8_save import INT8ModelSave
+    from .h3_int8_loader import MiniMaxH3INT8FastLoader
     from .int8_clip_loader import CLIPLoaderINT8, DualCLIPLoaderINT8
     from .int8_clip_save import INT8CLIPSave
     
@@ -96,6 +97,7 @@ try:
         "CLIPLoaderINT8": CLIPLoaderINT8,
         "DualCLIPLoaderINT8": DualCLIPLoaderINT8,
         "INT8CLIPSave": INT8CLIPSave,
+        "MiniMaxH3INT8FastLoader": MiniMaxH3INT8FastLoader,
     }
 
     NODE_DISPLAY_NAME_MAPPINGS = {
@@ -106,6 +108,7 @@ try:
         "CLIPLoaderINT8": "Load CLIP INT8 (W8A8)",
         "DualCLIPLoaderINT8": "Load Dual CLIP INT8 (W8A8)",
         "INT8CLIPSave": "Save Int8 CLIP",
+        "MiniMaxH3INT8FastLoader": "Load MiniMax H3 INT8 Fast (ROCm)",
     }
 except ImportError as e:
     logging.error(f"Int88: Failed to import nodes: {e}")

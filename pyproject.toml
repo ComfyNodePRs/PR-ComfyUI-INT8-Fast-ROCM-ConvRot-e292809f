@@ -1,23 +1,21 @@
 [project]
-name = "int8-fast"
-description = "This node speeds up Flux2, Chroma, Z-Image Turbo, Qwen Image in ComfyUI by using INT8 quantization on RTX 20 and 30 series cards, delivering 1.5~2x faster inference in tests with an RTX3090."
-version = "1.3.4"
-license = {file = "LICENSE"} 
+name = "minimax-h3-int8-fast-rocm"
+version = "1.0.0"
+description = "Validated MiniMax H3 prequantized INT8 ConvRot loader for AMD ROCm, preserving H3 mixed-precision boundaries."
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = []
 classifiers = [
-"Operating System :: OS Independent",
-"Environment :: GPU :: NVIDIA CUDA",
+  "Operating System :: POSIX :: Linux",
+  "Environment :: GPU :: AMD ROCm",
 ]
 
-
 [project.urls]
-Repository = "https://github.com/BobJohnson24/ComfyUI-INT8-Fast"
-Documentation = "https://github.com/BobJohnson24/ComfyUI-INT8-Fast/wiki"
-"Bug Tracker" = "https://github.com/BobJohnson24/ComfyUI-INT8-Fast/issues"
+Repository = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot"
+Documentation = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot/blob/h3-community-r01/H3_COMMUNITY_R01.md"
+"Bug Tracker" = "https://github.com/DrBearJew/ComfyUI-INT8-Fast-ROCM-ConvRot/issues"
 
 [tool.comfy]
-PublisherId = "bobjohnson"
-DisplayName = "ComfyUI-INT8-Fast"
-Icon = ""
-includes = [] 
-# "requires-comfyui" = ">=1.0.0"  # ComfyUI version compatibility
-
+PublisherId = "dbj"
+DisplayName = "MiniMax H3 INT8 Fast (ROCm)"
+requires-comfyui = ">=0.32.0,<0.33.0"
